@@ -995,6 +995,53 @@ function renderTree(data, container, level = 0) {
 let currentScrollHandler = null;
 let currentItemId = null;
 
+function enhanceMedia(html) {
+    const wrapper = document.createElement('div');
+    wrapper.innerHTML = html;
+
+    wrapper.querySelectorAll('img').forEach(img => {
+        const src = (img.getAttribute('src') || '').split(/[?#]/)[0].toLowerCase();
+        if (/\.(mp4|webm|ogg|mov|m4v)$/.test(src)) {
+            const video = document.createElement('video');
+            video.src = img.getAttribute('src');
+            video.controls = true;
+            video.setAttribute('playsinline', '');
+            video.setAttribute('preload', 'metadata');
+            if (img.getAttribute('poster')) video.poster = img.getAttribute('poster');
+            img.replaceWith(video);
+        } else if (/\.(mp3|wav|m4a|aac|flac|ogg)$/.test(src)) {
+            const audio = document.createElement('audio');
+            audio.src = img.getAttribute('src');
+            audio.controls = true;
+            img.replaceWith(audio);
+        }
+    });
+
+    wrapper.querySelectorAll('video, audio, iframe').forEach(el => {
+        el.removeAttribute('width');
+        el.removeAttribute('height');
+    });
+
+    wrapper.querySelectorAll('video, audio').forEach(el => {
+        el.setAttribute('controls', '');
+    });
+
+    wrapper.querySelectorAll('video').forEach(el => {
+        el.setAttribute('playsinline', '');
+        el.setAttribute('preload', 'metadata');
+    });
+
+    wrapper.querySelectorAll('iframe').forEach(el => {
+        el.setAttribute('allowfullscreen', '');
+        const src = el.getAttribute('src') || '';
+        if (/youtube|youtu\.be|bilibili|vimeo/.test(src)) {
+            el.setAttribute('allow', 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture');
+        }
+    });
+
+    return wrapper.innerHTML;
+}
+
 function loadContent(item) {
     document.querySelectorAll('.tree-header').forEach(h => h.classList.remove('active'));
     const header = document.querySelector(`[data-id="${item.id}"] .tree-header`);
@@ -1062,7 +1109,7 @@ function loadContent(item) {
             }
 
             const convertedMarkdown = convertMathSymbols(markdown);
-            const htmlContent = marked.parse(convertedMarkdown);
+            const htmlContent = enhanceMedia(marked.parse(convertedMarkdown));
             contentBody.innerHTML = `
                 <div class="content-article">
                     ${htmlContent}
@@ -1184,6 +1231,17 @@ searchInput.addEventListener('input', (e) => {
 menuBtn.addEventListener('click', () => {
     sidebar.classList.toggle('collapsed');
 });
+
+function syncSidebar() {
+    if (window.innerWidth <= 768) {
+        sidebar.classList.add('collapsed');
+    } else {
+        sidebar.classList.remove('collapsed');
+    }
+}
+
+syncSidebar();
+window.addEventListener('resize', syncSidebar);
 
 document.getElementById('mainContent').addEventListener('click', () => {
     if (window.innerWidth <= 768 && !sidebar.classList.contains('collapsed')) {
